@@ -1,0 +1,66 @@
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  background-color: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  pointer-events: auto;
+  animation: slideIn var(--duration-normal) var(--ease-out);
+}
+
+.closing {
+  animation: fadeOut var(--duration-fast) var(--ease-out) forwards;
+}
+
+.message {
+  flex: 1;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  font-weight: var(--font-medium);
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.closeBtn {
+  color: var(--text-muted);
+}
+
+/* Variants */
+.neutral {
+  border-color: var(--border);
+}
+.neutral .icon { color: var(--text-secondary); }
+
+.success {
+  border-color: var(--success);
+  background-color: rgba(46, 213, 115, 0.1);
+}
+.success .icon { color: var(--success); }
+
+.danger {
+  border-color: var(--danger);
+  background-color: rgba(255, 71, 87, 0.1);
+}
+.danger .icon { color: var(--danger); }
+
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.95); }
+}

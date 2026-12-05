@@ -1,0 +1,35 @@
+.container {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--text-sm);
+  font-weight: var(--font-bold);
+}
+
+.icon {
+  margin-right: 2px;
+}
+
+.value {
+  line-height: 1;
+}
+
+.label {
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--text-muted);
+  margin-left: var(--space-1);
+}
+
+/* Variants */
+.neutral {
+  color: var(--text-secondary);
+}
+
+.positive {
+  color: var(--success);
+}
+
+.negative {
+  color: var(--danger);
+}

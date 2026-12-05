@@ -1,0 +1,95 @@
+.tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--space-3);
+  background-color: var(--bg-surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  text-align: left;
+}
+
+.tile:hover:not(.locked) {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--border-strong);
+}
+
+.selected {
+  background-color: var(--accent-muted-bg);
+  border-color: var(--accent);
+}
+
+.locked {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+}
+
+.name {
+  font-size: var(--text-base);
+  font-weight: var(--font-bold);
+  color: var(--text-primary);
+}
+
+.description {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.actionArea {
+  display: flex;
+  align-items: center;
+}
+
+.checkbox {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border-strong);
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.checkboxSelected {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  /* A simple checkmark drawn via border */
+  position: relative;
+}
+
+.checkboxSelected::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 6px;
+  height: 11px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.lockContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--warning);
+  gap: 2px;
+}
+
+.proLabel {
+  font-size: 10px;
+  font-weight: var(--font-bold);
+}

@@ -1,0 +1,78 @@
+/* Tab Bar — O2 Component Library
+ * Full spec: Component Library §O2
+ * Token references only — no magic numbers.
+ */
+
+.tabBar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--tab-bar-height);
+  background-color: var(--bg-app);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 0 var(--space-2);
+  z-index: 100;
+}
+
+.tabItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1;
+  padding: var(--space-2) 0;
+  color: var(--text-secondary);
+  text-decoration: none;
+  min-height: var(--tap-target-min);
+  justify-content: center;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.tabItem.active {
+  color: var(--accent);
+}
+
+.tabItem:hover {
+  color: var(--text-primary);
+}
+
+.tabLabel {
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  line-height: 1;
+}
+
+/* Center Record button — visually elevated */
+.recordButton {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-full);
+  background-color: var(--accent);
+  color: #F2F2F4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.recordButton:hover {
+  background-color: var(--accent-hover);
+}
+
+.recordButton:active {
+  transform: scale(0.95);
+}
+
+.recordButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

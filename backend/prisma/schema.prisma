@@ -1,0 +1,336 @@
+// Mirror AI — Prisma Schema (SQLite Version)
+// Implements: Database Architecture doc (all 19 tables across 6 domains)
+// Converted to SQLite for local MVP portability.
+// - Enums changed to String
+// - Decimal changed to Float
+// - Json changed to String (parsed at application level)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── DOMAIN 1: Catalog ────────────────────────────────────────────────────────
+// Lookup tables. Restrict on delete. is_active flag, never hard-deleted.
+
+model Plan {
+  id                  String    @id @default(uuid())
+  key                 String    @unique // 'free' | 'pro'
+  name                String
+  sessionCapMonthly   Int?      // null = unlimited (Pro)
+  priceCents          Int       @default(0)
+  billingInterval     String?   // 'monthly' | 'yearly' | null
+  isActive            Boolean   @default(true)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  users               User[]
+
+  @@map("plans")
+}
+
+model Context {
+  id        String    @id @default(uuid())
+  key       String    @unique // 'interview' | 'pitch' | 'lecture' | 'meeting' | 'podcast' | 'custom'
+  label     String
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+
+  sessions  Session[]
+
+  @@map("contexts")
+}
+
+model Persona {
+  id            String    @id @default(uuid())
+  key           String    @unique // 'teacher' | 'investor' | 'hr' | 'friend' | 'ceo' | 'beginner' | 'general'
+  displayName   String
+  description   String
+  promptVersion String    @default("1.0")
+  requiresPro   Boolean   @default(false)
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  sessionPersonas SessionPersona[]
+  personaFeedback PersonaFeedback[]
+
+  @@map("personas")
+}
+
+model Goal {
+  id        String     @id @default(uuid())
+  key       String     @unique
+  label     String
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+
+  userGoals UserGoal[]
+
+  @@map("goals")
+}
+
+// ─── DOMAIN 2: Identity & Billing ─────────────────────────────────────────────
+
+model User {
+  id        String    @id @default(uuid())
+  email     String    @unique
+  name      String?
+  password  String    // bcrypt hash
+  planId    String
+  plan      Plan      @relation(fields: [planId], references: [id], onDelete: Restrict)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  // Relations
+  userGoals             UserGoal[]
+  sessions              Session[]
+  subscriptions         Subscription[]
+  notificationPrefs     NotificationPreference?
+  devices               Device[]
+  milestones            Milestone[]
+  recommendations       Recommendation[]
+  coachConversation     CoachConversation?
+  passwordResetTokens   PasswordResetToken[]
+
+  @@map("users")
+}
+
+model Subscription {
+  id                String    @id @default(uuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId            String
+  status            String    // 'active' | 'cancelled' | 'expired'
+  externalReference String?   // payment provider subscription ID
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@map("subscriptions")
+}
+
+model UserGoal {
+  userId    String
+  goalId    String
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal      Goal   @relation(fields: [goalId], references: [id], onDelete: Restrict)
+
+  @@id([userId, goalId])
+  @@map("user_goals")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@map("password_reset_tokens")
+}
+
+// ─── DOMAIN 3: Core Session Pipeline ──────────────────────────────────────────
+
+model Session {
+  id                String          @id @default(uuid())
+  userId            String
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contextId         String
+  context           Context         @relation(fields: [contextId], references: [id], onDelete: Restrict)
+  recordingUrl      String
+  durationSeconds   Float
+  status            String          @default("uploaded") // 'uploaded', 'processing', 'done', 'failed', 'cancelled'
+  processingStage   String?         // 'transcribing', 'analyzing_metrics', 'analyzing_tone', 'generating_persona_feedback', 'computing_score', 'generating_summary', 'generating_suggestions', 'done'
+  overallScore      Float?
+  verdict           String?
+  topStrength       String?
+  topImprovementArea String?
+  parentSessionId   String?
+  parent            Session?        @relation("SessionReanalysis", fields: [parentSessionId], references: [id], onDelete: SetNull)
+  children          Session[]       @relation("SessionReanalysis")
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  metrics           Metrics?
+  sessionPersonas   SessionPersona[]
+  personaFeedback   PersonaFeedback[]
+  suggestions       Suggestion[]
+  milestones        Milestone[]
+  recommendations   Recommendation[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, contextId])
+  @@map("sessions")
+}
+
+model Metrics {
+  id                      String    @id @default(uuid())
+  sessionId               String    @unique
+  session                 Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  transcript              String
+  wpm                     Float
+  fillerWordCount         Int
+  clarityScore            Float
+  clarityJustification    String
+  confidenceScore         Float
+  confidenceJustification String
+  structureScore          Float
+  structureJustification  String    @default("")
+  engagementScore         Float
+  engagementJustification String    @default("")
+  authenticityScore       Float
+  authenticityJustification String  @default("")
+  highlightRanges         String    @default("[]") // Stored as JSON string
+  createdAt               DateTime  @default(now())
+
+  @@map("metrics")
+}
+
+model SessionPersona {
+  id        String   @id @default(uuid())
+  sessionId String
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  personaId String
+  persona   Persona  @relation(fields: [personaId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, personaId])
+  @@map("session_personas")
+}
+
+model PersonaFeedback {
+  id          String      @id @default(uuid())
+  sessionId   String
+  session     Session     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  personaId   String
+  persona     Persona     @relation(fields: [personaId], references: [id], onDelete: Restrict)
+  feedback    String?
+  score       Float?
+  focusArea   String?
+  callStatus  String      @default("pending") // 'pending', 'success', 'failed'
+  retryCount  Int         @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([sessionId, personaId])
+  @@map("persona_feedback")
+}
+
+model Suggestion {
+  id        String   @id @default(uuid())
+  sessionId String
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  text      String
+  sortOrder Int
+  createdAt DateTime @default(now())
+
+  @@index([sessionId, sortOrder])
+  @@map("suggestions")
+}
+
+// ─── DOMAIN 4: Retention & Recommendation ─────────────────────────────────────
+
+model Milestone {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId     String
+  session       Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  metric        String
+  changePercent Float
+  description   String
+  createdAt     DateTime @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("milestones")
+}
+
+model Recommendation {
+  id        String               @id @default(uuid())
+  userId    String
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String
+  session   Session              @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  text      String
+  rationale String
+  status    String               @default("active") // 'active', 'dismissed', 'acted_on'
+  createdAt DateTime             @default(now())
+
+  coachMessages CoachMessage[]
+
+  @@index([userId, status])
+  @@map("recommendations")
+}
+
+// ─── DOMAIN 5: Notifications (V2.3 — minimal MVP footprint) ───────────────────
+
+model NotificationPreference {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inactivityNudge    Boolean  @default(true)
+  milestoneAlert     Boolean  @default(true)
+  unfinishedSession  Boolean  @default(false)
+  updatedAt          DateTime @updatedAt
+
+  @@map("notification_preferences")
+}
+
+model Device {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pushToken  String   @unique
+  platform   String   // 'ios' | 'android' | 'web'
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @updatedAt
+
+  @@map("devices")
+}
+
+model NotificationsLog {
+  id                  String   @id @default(uuid())
+  userId              String
+  deviceId            String?
+  type                String
+  body                String
+  usedFallbackTemplate Boolean @default(false)
+  sentAt              DateTime @default(now())
+
+  @@index([userId, sentAt(sort: Desc)])
+  @@map("notifications_log")
+}
+
+// ─── DOMAIN 6: AI Coach (V2.2) ────────────────────────────────────────────────
+
+model CoachConversation {
+  id            String         @id @default(uuid())
+  userId        String         @unique
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastMessageAt DateTime       @default(now())
+  createdAt     DateTime       @default(now())
+
+  messages      CoachMessage[]
+
+  @@map("coach_conversations")
+}
+
+model CoachMessage {
+  id                 String            @id @default(uuid())
+  conversationId     String
+  conversation       CoachConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role               String            // 'user' | 'coach'
+  content            String
+  recommendationId   String?
+  recommendation     Recommendation?   @relation(fields: [recommendationId], references: [id], onDelete: SetNull)
+  createdAt          DateTime          @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("coach_messages")
+}

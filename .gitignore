@@ -1,0 +1,36 @@
+# ─── Dependencies ─────────────────────────────────────────────────────────────
+node_modules/
+
+# ─── Environment variables (NEVER commit) ────────────────────────────────────
+.env
+.env.local
+.env.*.local
+
+# ─── Build outputs ────────────────────────────────────────────────────────────
+frontend/dist/
+backend/dist/
+
+# ─── Prisma ───────────────────────────────────────────────────────────────────
+# Do commit: prisma/schema.prisma, prisma/migrations/
+# Don't commit: generated client (it's rebuilt from schema)
+backend/node_modules/.prisma/
+
+# ─── IDE / OS ─────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ─── Logs ────────────────────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+
+# ─── TypeScript ───────────────────────────────────────────────────────────────
+*.tsbuildinfo
