@@ -3,7 +3,6 @@
  * Implements: Component Library §M1
  */
 
-import React from 'react';
 import type { PersonaKey } from '../../../../../shared/types';
 import PersonaAvatar from '../../atoms/PersonaAvatar';
 import { Lock } from 'lucide-react';

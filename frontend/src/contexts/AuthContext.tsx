@@ -10,7 +10,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   login: (email: string, password?: string) => Promise<{ error: string | null }>;
   signup: (email: string, password?: string, name?: string) => Promise<{ error: string | null }>;
-  demoLogin: (role?: string) => void;
+  demoLogin: (role?: string) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -45,6 +45,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(result.data);
           setIsLoading(false);
           return;
+        }
+        if (result.error && result.error.code !== 'NETWORK_ERROR') {
+          clearToken();
         }
       } catch {
         // Backend offline

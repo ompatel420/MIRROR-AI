@@ -13,12 +13,18 @@ interface RateLimitEntry {
 // Simple in-memory rate limiter. Replace with Redis in production.
 const store = new Map<string, RateLimitEntry>();
 
-const WINDOW_MS = parseInt(process.env.RATE_LIMIT_WINDOW_MS ?? '900000', 10);
-const MAX_REQUESTS = parseInt(process.env.RATE_LIMIT_MAX_REQUESTS ?? '100', 10);
+const WINDOW_MS = Number(process.env.RATE_LIMIT_WINDOW_MS) || 900_000;
+const MAX_REQUESTS = Number(process.env.RATE_LIMIT_MAX_REQUESTS) || 100;
 
 export function rateLimiter(req: Request, res: Response, next: NextFunction) {
   const ip = req.ip ?? 'unknown';
   const now = Date.now();
+
+  if (store.size > 1000) {
+    for (const [key, val] of store) {
+      if (now > val.resetAt) store.delete(key);
+    }
+  }
 
   const entry = store.get(ip);
 

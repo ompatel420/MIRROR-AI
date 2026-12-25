@@ -3,7 +3,7 @@
  * Inspired by Raycast, Apple Spotlight, and Linear.
  */
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Search, Mic, Home, Clock, TrendingUp,
@@ -14,9 +14,10 @@ import styles from './CommandPalette.module.css';
 interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
+  onToggle: () => void;
 }
 
-export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
+export default function CommandPalette({ isOpen, onClose, onToggle }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const navigate = useNavigate();
@@ -43,8 +44,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        if (isOpen) onClose();
-        else setQuery('');
+        setQuery('');
+        onToggle();
       }
       if (!isOpen) return;
 
@@ -68,7 +69,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, filtered, selectedIndex, navigate, onClose]);
+  }, [isOpen, filtered, selectedIndex, navigate, onClose, onToggle]);
 
   if (!isOpen) return null;
 

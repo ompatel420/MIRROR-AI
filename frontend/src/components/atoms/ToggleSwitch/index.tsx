@@ -3,7 +3,7 @@
  * Implements: Component Library §A5
  */
 
-import React, { InputHTMLAttributes } from 'react';
+import type { InputHTMLAttributes } from 'react';
 import styles from './ToggleSwitch.module.css';
 
 export interface ToggleSwitchProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {

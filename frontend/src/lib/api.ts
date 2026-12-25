@@ -58,7 +58,7 @@ async function request<T>(
     }
 
     return { data: json.data as T, error: null };
-  } catch (err) {
+  } catch {
     return {
       data: null,
       error: {

@@ -46,11 +46,16 @@ export default function AppShell() {
 
   const displayName = user?.name || 'Alex Mercer';
   const displayInitial = displayName[0]?.toUpperCase() || 'A';
+  const isPro = user?.tier === 'PRO' || user?.plan?.key === 'pro';
 
   return (
     <div className={styles.shell}>
       {/* ── Global Command Palette (⌘K) ─────────────────────────── */}
-      <CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} />
+      <CommandPalette
+        isOpen={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        onToggle={() => setCmdOpen(prev => !prev)}
+      />
 
       {/* ── Sticky Liquid Glass Sidebar ─────────────────────────── */}
       <aside className={styles.sidebar}>
@@ -108,21 +113,23 @@ export default function AppShell() {
         </nav>
 
         {/* Upgrade to Pro Card */}
-        <div className={styles.upgradeCard}>
-          <div className={styles.upgradeIconBox}>
-            <Sparkles size={16} />
+        {!isPro && (
+          <div className={styles.upgradeCard}>
+            <div className={styles.upgradeIconBox}>
+              <Sparkles size={16} />
+            </div>
+            <h3 className={styles.upgradeTitle}>Upgrade to Pro</h3>
+            <p className={styles.upgradeDesc}>
+              Unlock unlimited sessions, advanced insights and custom personas.
+            </p>
+            <button
+              className={styles.upgradeBtn}
+              onClick={() => navigate('/paywall')}
+            >
+              Upgrade Now
+            </button>
           </div>
-          <h3 className={styles.upgradeTitle}>Upgrade to Pro</h3>
-          <p className={styles.upgradeDesc}>
-            Unlock unlimited sessions, advanced insights and custom personas.
-          </p>
-          <button
-            className={styles.upgradeBtn}
-            onClick={() => navigate('/paywall')}
-          >
-            Upgrade Now
-          </button>
-        </div>
+        )}
 
         {/* User Capsule with 1-Click Logout Action */}
         <div className={styles.userFooter}>
@@ -136,7 +143,7 @@ export default function AppShell() {
             </div>
             <div className={styles.userMeta}>
               <span className={styles.userNameText}>{displayName}</span>
-              <span className={styles.userTierText}>Pro Studio</span>
+              <span className={styles.userTierText}>{isPro ? 'Pro Studio' : 'Free Plan'}</span>
             </div>
           </div>
 

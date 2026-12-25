@@ -3,8 +3,7 @@
  * Implements: Component Library §M5
  */
 
-import React from 'react';
-import { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import Button from '../../atoms/Button';
 import styles from './EmptyState.module.css';
 

@@ -16,6 +16,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { post } from '../../lib/api';
 import styles from './Auth.module.css';
 
 export default function AuthScreen() {
@@ -54,11 +55,14 @@ export default function AuthScreen() {
     setAuthError(null);
 
     if (isForgotPassword) {
-      setTimeout(() => {
-        setIsLoading(false);
-        setIsForgotPassword(false);
-        alert('Password reset instructions sent to your email.');
-      }, 600);
+      const res = await post('/auth/forgot-password', { email });
+      setIsLoading(false);
+      if (res.error && res.error.code !== 'NETWORK_ERROR') {
+        setAuthError(res.error.message);
+        return;
+      }
+      setIsForgotPassword(false);
+      alert('If an account exists, password reset instructions have been sent.');
       return;
     }
 
@@ -82,8 +86,8 @@ export default function AuthScreen() {
     navigate('/home');
   };
 
-  const handleInstantDemo = (role: string = 'presenter') => {
-    demoLogin(role);
+  const handleInstantDemo = async (role: string = 'presenter') => {
+    await demoLogin(role);
     navigate('/home');
   };
 

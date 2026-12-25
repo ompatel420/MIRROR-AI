@@ -3,7 +3,6 @@
  * Implements: Component Library §A7
  */
 
-import React from 'react';
 import type { PersonaKey } from '../../../../../shared/types';
 import styles from './PersonaAvatar.module.css';
 

@@ -61,14 +61,22 @@ function getPersonaCritique(personaKey: string, score: number) {
   }
 }
 
+const SESSION_INCLUDE = {
+  context: true,
+  metrics: true,
+  suggestions: true,
+  sessionPersonas: {
+    include: { persona: true },
+  },
+  personaFeedback: {
+    include: { persona: true },
+  },
+} as const;
+
 // POST /api/sessions — Create a new session in SQLite
 sessionsRouter.post('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    let userId = (req as AuthenticatedRequest).userId;
-    if (!userId) {
-      const demoUser = await prisma.user.findFirst({ where: { email: 'alex.mercer@mirror.ai' } });
-      if (demoUser) userId = demoUser.id;
-    }
+    const userId = (req as AuthenticatedRequest).userId;
     const {
       contextKey = 'interview',
       personaKeys = ['recruiter', 'investor', 'professor'],
@@ -86,7 +94,16 @@ sessionsRouter.post('/', async (req: Request, res: Response, next: NextFunction)
       throw new AppError(500, 'SERVER_ERROR', 'No active contexts found in database.');
     }
 
-    // 2. Compute vocal intelligence metrics
+    // 2. Resolve deduplicated personas in one query
+    const uniquePersonaKeys = Array.isArray(personaKeys)
+      ? [...new Set(personaKeys.map((k) => String(k)))]
+      : [];
+    const personas = uniquePersonaKeys.length > 0
+      ? await prisma.persona.findMany({ where: { key: { in: uniquePersonaKeys } } })
+      : [];
+
+    // 3. Compute vocal intelligence metrics
+    // shortcut: simulated metrics/transcript until Whisper + Claude pipeline is wired
     const baseScore = Math.floor(76 + Math.random() * 14); // 76 - 90
     const wpm = Math.floor(134 + Math.random() * 18); // ~140 WPM
     const fillerCount = Math.floor(2 + Math.random() * 4); // 2 - 5
@@ -95,13 +112,13 @@ sessionsRouter.post('/', async (req: Request, res: Response, next: NextFunction)
       transcript ||
       "Good morning, everyone. In today's strategic review, I want to walk you through our core product architecture and demonstrate how Mirror AI accelerates executive communication. By analyzing voice cadences, filler frequencies, and multi-perspective audience reactions simultaneously, leaders can build exceptional conviction.";
 
-    // 3. Create Session with Metrics and Suggestions in SQLite
-    const session = await prisma.session.create({
+    // 4. Atomically create Session with Metrics, Suggestions, and Persona Feedback in SQLite
+    const fullSession = await prisma.session.create({
       data: {
         userId,
         contextId: context.id,
         recordingUrl: recordingUrl || 'https://assets.mirror.ai/recordings/session.webm',
-        durationSeconds: Number(durationSeconds) || 120,
+        durationSeconds: Math.max(1, Number(durationSeconds) || 120),
         status: 'done',
         processingStage: 'done',
         overallScore: baseScore,
@@ -140,55 +157,23 @@ sessionsRouter.post('/', async (req: Request, res: Response, next: NextFunction)
             { text: 'Conclude with a definitive, forward-looking call to action.', sortOrder: 3 },
           ],
         },
-      },
-      include: {
-        context: true,
-        metrics: true,
-        suggestions: true,
-      },
-    });
-
-    // 4. Connect Personas & Generate Multi-Perspective Feedback in SQLite
-    if (Array.isArray(personaKeys) && personaKeys.length > 0) {
-      for (const pKey of personaKeys) {
-        const persona = await prisma.persona.findUnique({ where: { key: pKey } });
-        if (persona) {
-          await prisma.sessionPersona.create({
-            data: {
-              sessionId: session.id,
-              personaId: persona.id,
-            },
-          });
-
-          const critique = getPersonaCritique(pKey, baseScore);
-          await prisma.personaFeedback.create({
-            data: {
-              sessionId: session.id,
-              personaId: persona.id,
+        sessionPersonas: {
+          create: personas.map((p) => ({ personaId: p.id })),
+        },
+        personaFeedback: {
+          create: personas.map((p) => {
+            const critique = getPersonaCritique(p.key, baseScore);
+            return {
+              personaId: p.id,
               feedback: critique.feedback,
               score: critique.score,
               focusArea: critique.focusArea,
               callStatus: 'success',
-            },
-          });
-        }
-      }
-    }
-
-    // 5. Fetch complete created session with all relations
-    const fullSession = await prisma.session.findUnique({
-      where: { id: session.id },
-      include: {
-        context: true,
-        metrics: true,
-        suggestions: true,
-        sessionPersonas: {
-          include: { persona: true },
-        },
-        personaFeedback: {
-          include: { persona: true },
+            };
+          }),
         },
       },
+      include: SESSION_INCLUDE,
     });
 
     res.status(201).json({
@@ -203,26 +188,12 @@ sessionsRouter.post('/', async (req: Request, res: Response, next: NextFunction)
 // GET /api/sessions — List all user sessions from SQLite
 sessionsRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    let userId = (req as AuthenticatedRequest).userId;
-    if (!userId) {
-      const demoUser = await prisma.user.findFirst({ where: { email: 'alex.mercer@mirror.ai' } });
-      if (demoUser) userId = demoUser.id;
-    }
+    const userId = (req as AuthenticatedRequest).userId;
 
     const sessions = await prisma.session.findMany({
-      where: userId ? { userId } : undefined,
+      where: { userId },
       orderBy: { createdAt: 'desc' },
-      include: {
-        context: true,
-        metrics: true,
-        suggestions: true,
-        sessionPersonas: {
-          include: { persona: true },
-        },
-        personaFeedback: {
-          include: { persona: true },
-        },
-      },
+      include: SESSION_INCLUDE,
     });
 
     res.json({
@@ -234,53 +205,18 @@ sessionsRouter.get('/', async (req: Request, res: Response, next: NextFunction) 
   }
 });
 
-// GET /api/sessions/:id — Retrieve single session details from SQLite
+// GET /api/sessions/:id — Retrieve single session details owned by the authenticated user
 sessionsRouter.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { id } = req.params;
-    let userId = (req as AuthenticatedRequest).userId;
-    if (!userId) {
-      const demoUser = await prisma.user.findFirst({ where: { email: 'alex.mercer@mirror.ai' } });
-      if (demoUser) userId = demoUser.id;
-    }
+    const id = String(req.params.id);
+    const userId = (req as AuthenticatedRequest).userId;
 
-    let session = await prisma.session.findUnique({
-      where: { id },
-      include: {
-        context: true,
-        metrics: true,
-        suggestions: true,
-        sessionPersonas: {
-          include: { persona: true },
-        },
-        personaFeedback: {
-          include: { persona: true },
-        },
-      },
+    const session = await prisma.session.findFirst({
+      where: { id, userId },
+      include: SESSION_INCLUDE,
     });
 
     if (!session) {
-      // Fallback: return most recent session for this user if id not matched
-      const fallback = await prisma.session.findFirst({
-        where: { userId },
-        orderBy: { createdAt: 'desc' },
-        include: {
-          context: true,
-          metrics: true,
-          suggestions: true,
-          sessionPersonas: {
-            include: { persona: true },
-          },
-          personaFeedback: {
-            include: { persona: true },
-          },
-        },
-      });
-
-      if (fallback) {
-        return res.json({ data: fallback, error: null });
-      }
-
       throw new AppError(404, 'NOT_FOUND', `Session ${id} not found.`);
     }
 

@@ -3,7 +3,6 @@
  * Implements: Component Library §A6 (Score Badge)
  */
 
-import React from 'react';
 import { SCORE_THRESHOLDS } from '../../../lib/constants';
 import styles from './Badge.module.css';
 

@@ -3,7 +3,6 @@
  * Implements: Component Library §M6
  */
 
-import React from 'react';
 import { Loader2 } from 'lucide-react';
 import styles from './ProcessingState.module.css';
 

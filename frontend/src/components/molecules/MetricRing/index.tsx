@@ -3,7 +3,6 @@
  * Implements: Component Library §M3
  */
 
-import React from 'react';
 import { SCORE_THRESHOLDS } from '../../../lib/constants';
 import styles from './MetricRing.module.css';
 

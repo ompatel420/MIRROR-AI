@@ -7,14 +7,17 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { AppError } from './errorHandler';
 
-import { prisma } from '../lib/prisma';
-
 export interface AuthenticatedRequest extends Request {
   userId: string;
   userPlanKey: 'free' | 'pro';
 }
 
-export async function requireAuth(req: Request, res: Response, next: NextFunction) {
+export function getJwtSecret(): string {
+  // shortcut: falls back to dev secret when JWT_SECRET is unset; require env var before public deploy
+  return process.env.JWT_SECRET || 'mirror-ai-super-secret-key-12345';
+}
+
+export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   const authHeader = req.headers['authorization'];
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
 
@@ -22,24 +25,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     return next(new AppError(401, 'UNAUTHORIZED', 'Authentication required.'));
   }
 
-  // Graceful support for demo tokens
-  if (token.startsWith('mock-jwt-token')) {
-    try {
-      const demoUser = await prisma.user.findFirst({ where: { email: 'alex.mercer@mirror.ai' } });
-      if (demoUser) {
-        (req as AuthenticatedRequest).userId = demoUser.id;
-        (req as AuthenticatedRequest).userPlanKey = 'pro';
-        return next();
-      }
-    } catch {
-      // continue to JWT verification
-    }
-  }
-
   try {
-    const secret = process.env.JWT_SECRET || 'mirror-ai-super-secret-key-12345';
-
-    const payload = jwt.verify(token, secret) as {
+    const payload = jwt.verify(token, getJwtSecret()) as {
       sub: string;
       planKey: 'free' | 'pro';
     };

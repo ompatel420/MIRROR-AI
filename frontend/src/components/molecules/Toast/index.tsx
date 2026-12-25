@@ -3,7 +3,7 @@
  * Implements: Component Library §M7
  */
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, XCircle, Info, X } from 'lucide-react';
 import IconButton from '../../atoms/IconButton';
 import styles from './Toast.module.css';

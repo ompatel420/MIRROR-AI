@@ -8,24 +8,27 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middleware/errorHandler';
+import { getJwtSecret } from '../middleware/auth';
 import crypto from 'crypto';
 
 export const authRouter = Router();
 
-const JWT_SECRET = process.env.JWT_SECRET || 'mirror-ai-super-secret-key-12345';
 const JWT_EXPIRES_IN = '7d'; // Standard for MVP
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const generateToken = (userId: string, planKey: string) => {
-  return jwt.sign({ sub: userId, planKey }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+  return jwt.sign({ sub: userId, planKey }, getJwtSecret(), { expiresIn: JWT_EXPIRES_IN });
 };
 
 // POST /api/auth/signup
 authRouter.post('/signup', async (req: Request, res: Response, next) => {
   try {
-    const { email, password, name } = req.body;
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
 
-    if (!email || !password) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Email and password are required');
+    if (!EMAIL_RE.test(email) || password.length < 6) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Valid email and password (min 6 characters) are required');
     }
 
     // Check if user already exists
@@ -79,7 +82,8 @@ authRouter.post('/signup', async (req: Request, res: Response, next) => {
 // POST /api/auth/login
 authRouter.post('/login', async (req: Request, res: Response, next) => {
   try {
-    const { email, password } = req.body;
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
     if (!email || !password) {
       throw new AppError(400, 'VALIDATION_ERROR', 'Email and password are required');
@@ -124,9 +128,9 @@ authRouter.post('/login', async (req: Request, res: Response, next) => {
 // POST /api/auth/forgot-password
 authRouter.post('/forgot-password', async (req: Request, res: Response, next) => {
   try {
-    const { email } = req.body;
-    if (!email) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Email is required');
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!EMAIL_RE.test(email)) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Valid email is required');
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
@@ -159,10 +163,11 @@ authRouter.post('/forgot-password', async (req: Request, res: Response, next) =>
 // POST /api/auth/reset-password
 authRouter.post('/reset-password', async (req: Request, res: Response, next) => {
   try {
-    const { token, newPassword } = req.body;
+    const token = typeof req.body?.token === 'string' ? req.body.token : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
     
-    if (!token || !newPassword) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Token and new password are required');
+    if (!token || newPassword.length < 6) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Token and new password (min 6 characters) are required');
     }
 
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');

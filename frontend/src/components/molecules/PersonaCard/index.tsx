@@ -3,7 +3,6 @@
  * Implements: Component Library §M2
  */
 
-import React from 'react';
 import type { PersonaKey } from '../../../../../shared/types';
 import PersonaAvatar from '../../atoms/PersonaAvatar';
 import Badge from '../../atoms/Badge';

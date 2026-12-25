@@ -3,7 +3,12 @@
  * Implements: Component Library §M4
  */
 
-import React from 'react';
+import { ChevronRight } from 'lucide-react';
+import type { ContextKey } from '../../../../../shared/types';
+import ContextTag from '../../atoms/ContextTag';
+import Badge from '../../atoms/Badge';
+import styles from './SessionCard.module.css';
+
 function getRelativeTime(d: Date): string {
   const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
   if (diffSec < 60) return 'just now';

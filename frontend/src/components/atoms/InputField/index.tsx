@@ -3,7 +3,7 @@
  * Implements: Component Library §A3
  */
 
-import React, { InputHTMLAttributes, useState } from 'react';
+import { useState, type InputHTMLAttributes } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import IconButton from '../IconButton';
 import styles from './InputField.module.css';
