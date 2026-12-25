@@ -27,11 +27,11 @@ import styles from './Home.module.css';
 
 // ─── Growth Chart Mock Data ──────────────────────────────────────────────────
 const GROWTH_DATA = [
-  { date: '20 Apr', score: 38 },
-  { date: '27 Apr', score: 68 },
-  { date: '4 May',  score: 58 },
-  { date: '11 May', score: 72 },
-  { date: '18 May', score: 78 },
+  { date: '20 Apr', score: 38, variety: 52, wpm: 122, fillers: 11 },
+  { date: '27 Apr', score: 68, variety: 66, wpm: 134, fillers: 7 },
+  { date: '4 May',  score: 58, variety: 61, wpm: 152, fillers: 8 },
+  { date: '11 May', score: 72, variety: 74, wpm: 145, fillers: 5 },
+  { date: '18 May', score: 78, variety: 82, wpm: 141, fillers: 3 },
 ];
 
 // ─── Recent Sessions List ────────────────────────────────────────────────────
@@ -153,6 +153,33 @@ export default function HomeScreen() {
   const firstName = user?.name?.split(' ')[0] ?? 'Alex';
   const fullName = user?.name ?? 'Alex Mercer';
   const email = user?.email ?? 'alex.mercer@mirror.ai';
+
+  const getMetricValue = (point: { score: number; variety: number; wpm: number; fillers: number }) => {
+    if (metricFilter === 'Vocal Variety') return point.variety;
+    if (metricFilter === 'Pacing (WPM)') return point.wpm;
+    if (metricFilter === 'Filler Words') return point.fillers;
+    return point.score;
+  };
+
+  const chartData = showMockData
+    ? GROWTH_DATA.map((d) => ({ date: d.date, value: getMetricValue(d) }))
+    : sessions
+        .slice(0, 6)
+        .reverse()
+        .map((s, idx) => ({
+          date: s.createdAt
+            ? new Date(s.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+            : `S-${idx + 1}`,
+          value: getMetricValue({
+            score: s.overallScore || 75,
+            variety: Math.round((s.metrics?.engagementScore ?? 8) * 10),
+            wpm: Math.round(s.metrics?.wpm ?? 140),
+            fillers: s.metrics?.fillerWordCount ?? 0,
+          }),
+        }));
+
+  const latestPoint = chartData[chartData.length - 1];
+  const isScoreScale = metricFilter === 'Overall Score' || metricFilter === 'Vocal Variety';
 
   const handleLogout = () => {
     logout();
@@ -486,18 +513,7 @@ export default function HomeScreen() {
             ) : (
               <ResponsiveContainer width="100%" height={180}>
                 <AreaChart
-                  data={
-                    showMockData
-                      ? GROWTH_DATA
-                      : sessions.length > 0
-                      ? sessions.slice(-6).map((s, idx) => ({
-                          date: s.createdAt
-                            ? new Date(s.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-                            : `S-${idx + 1}`,
-                          score: s.overallScore || 75,
-                        }))
-                      : [{ date: 'Start', score: 0 }]
-                  }
+                  data={chartData}
                   margin={{ top: 20, right: 10, left: -25, bottom: 0 }}
                 >
                   <defs>
@@ -516,8 +532,8 @@ export default function HomeScreen() {
                   <YAxis
                     stroke="#475569"
                     fontSize={11}
-                    domain={[0, 100]}
-                    ticks={[0, 25, 50, 75, 100]}
+                    domain={isScoreScale ? [0, 100] : ['auto', 'auto']}
+                    ticks={isScoreScale ? [0, 25, 50, 75, 100] : undefined}
                     tickLine={false}
                     axisLine={false}
                   />
@@ -536,7 +552,7 @@ export default function HomeScreen() {
                   />
                   <Area
                     type="monotone"
-                    dataKey="score"
+                    dataKey="value"
                     stroke="#a855f7"
                     strokeWidth={2.5}
                     fill="url(#scoreGlow)"
@@ -548,10 +564,12 @@ export default function HomeScreen() {
             )}
 
             {/* Glowing marker indicator on latest node */}
-            <div className={styles.scorePin}>
-              <span className={styles.pinValue}>78</span>
-              <span className={styles.pinDate}>18 May</span>
-            </div>
+            {latestPoint && (
+              <div className={styles.scorePin}>
+                <span className={styles.pinValue}>{latestPoint.value}</span>
+                <span className={styles.pinDate}>{latestPoint.date}</span>
+              </div>
+            )}
           </div>
 
           {/* Chart Encouragement Card */}
@@ -560,9 +578,17 @@ export default function HomeScreen() {
               <TrendingUp size={16} />
             </div>
             <div>
-              <div className={styles.growthInsightTitle}>Keep going!</div>
+              <div className={styles.growthInsightTitle}>
+                {chartData.length > 0 ? 'Keep going!' : 'Ready to begin'}
+              </div>
               <div className={styles.growthInsightDesc}>
-                You&apos;re improving consistently. Your scores have grown by <span className={styles.boldWhite}>18%</span> this month.
+                {showMockData ? (
+                  <>You&apos;re improving consistently. Your scores have grown by <span className={styles.boldWhite}>18%</span> this month.</>
+                ) : sessions.length > 0 ? (
+                  <>Latest {metricFilter.toLowerCase()}: <span className={styles.boldWhite}>{latestPoint?.value}</span> across {sessions.length} session{sessions.length > 1 ? 's' : ''}.</>
+                ) : (
+                  <>Record your first session to unlock trend insights.</>
+                )}
               </div>
             </div>
           </div>
@@ -578,7 +604,9 @@ export default function HomeScreen() {
           <div>
             <h3 className={styles.focusTitle}>Suggested focus area</h3>
             <p className={styles.focusDesc}>
-              Work on reducing filler words. You used 18% more filler words in your last session compared to your previous one.
+              {showMockData
+                ? 'Work on reducing filler words. You used 18% more filler words in your last session compared to your previous one.'
+                : sessions[0]?.topImprovementArea ?? 'Complete a recording to receive a personalized coaching focus area.'}
             </p>
           </div>
         </div>

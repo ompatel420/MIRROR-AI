@@ -62,11 +62,18 @@ export default function ProgressScreen() {
   const pacingData = showMockData
     ? PACING_DATA
     : sessions.length > 0
-    ? sessions.slice(-5).map((s, idx) => ({
+    ? sessions.slice(0, 5).reverse().map((s, idx) => ({
         session: `S-${idx + 1}`,
-        wpm: s.metrics?.wpm || 140,
+        wpm: Math.round(s.metrics?.wpm || 140),
       }))
     : PACING_DATA;
+
+  const fillerData = showMockData
+    ? FILLER_DATA
+    : sessions.slice(0, 5).reverse().map((s, idx) => ({
+        word: `S-${idx + 1}`,
+        count: s.metrics?.fillerWordCount ?? 0,
+      }));
 
   return (
     <div className={styles.page}>
@@ -130,10 +137,10 @@ export default function ProgressScreen() {
 
             <div className={styles.kpiCard}>
               <div className={styles.kpiHeader}>
-                <span className={styles.kpiLabel}>Filler Word Density</span>
-                <span className={styles.deltaGreen}>-38% <ArrowDownRight size={13} /></span>
+                <span className={styles.kpiLabel}>Filler Words / Session</span>
+                <span className={styles.deltaGreen}>{showMockData ? <>-38% <ArrowDownRight size={13} /></> : 'Live avg'}</span>
               </div>
-              <div className={styles.kpiValue}>{avgFiller}<span className={styles.kpiUnit}>%</span></div>
+              <div className={styles.kpiValue}>{avgFiller} <span className={styles.kpiUnit}>avg</span></div>
               <p className={styles.kpiSub}>Calculated across your recorded sessions</p>
             </div>
           </section>
@@ -186,13 +193,17 @@ export default function ProgressScreen() {
         {/* Filler Word Frequency Bar */}
         <section className={styles.chartPanel}>
           <div className={styles.panelHeader}>
-            <h2 className={styles.panelTitle}>Top Filler Words</h2>
-            <span className={styles.targetBadge}>Last 7 Days</span>
+            <h2 className={styles.panelTitle}>
+              {showMockData ? 'Top Filler Words' : 'Filler Words per Session'}
+            </h2>
+            <span className={styles.targetBadge}>
+              {showMockData ? 'Last 7 Days' : `Last ${fillerData.length} Sessions`}
+            </span>
           </div>
 
           <div className={styles.chartBox}>
             <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={FILLER_DATA} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <BarChart data={fillerData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <XAxis dataKey="word" stroke="#475569" fontSize={11} tickLine={false} />
                 <YAxis stroke="#475569" fontSize={11} tickLine={false} />
                 <Tooltip

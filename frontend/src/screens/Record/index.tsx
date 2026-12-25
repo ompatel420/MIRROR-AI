@@ -249,6 +249,11 @@ export default function RecordScreen() {
         });
         return;
       }
+
+      if (res.error && res.error.code !== 'NETWORK_ERROR') {
+        alert(res.error.message || 'Unable to save session.');
+        return;
+      }
     } catch (e) {
       console.error('Session creation error:', e);
     } finally {
@@ -529,7 +534,9 @@ export default function RecordScreen() {
                   <div className={styles.controlIconCircle}>
                     <Flag size={18} />
                   </div>
-                  <span className={styles.controlLabel}>Mark moment</span>
+                  <span className={styles.controlLabel}>
+                    {momentsCount > 0 ? `Marked (${momentsCount})` : 'Mark moment'}
+                  </span>
                 </button>
               </div>
             </div>
@@ -561,7 +568,15 @@ export default function RecordScreen() {
                   <Calendar size={16} className={styles.detailIcon} />
                   <span className={styles.detailLabel}>Date</span>
                 </div>
-                <span className={styles.detailValue}>18 May 2025, 08:42 PM</span>
+                <span className={styles.detailValue}>
+                  {new Date().toLocaleString('en-GB', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
               </div>
 
               <div className={styles.detailRow}>

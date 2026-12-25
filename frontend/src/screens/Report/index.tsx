@@ -42,26 +42,36 @@ export default function ReportScreen() {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
 
   useEffect(() => {
+    const stateSession = (location.state as { session?: any } | null)?.session;
+    if (stateSession?.id && stateSession.id === sessionId) {
+      setSession(stateSession);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
     async function fetchSession() {
-      if (!sessionId) return;
+      if (!sessionId) {
+        setLoading(false);
+        return;
+      }
       try {
         const res = await get<any>(`/sessions/${sessionId}`);
-        if (res.data) {
+        if (!cancelled && res.data) {
           setSession(res.data);
         }
       } catch (err) {
         console.error('Failed to load session report:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
-    if (!session || session.id !== sessionId) {
-      fetchSession();
-    } else {
-      setLoading(false);
-    }
-  }, [sessionId, session]);
+    fetchSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId, location.state]);
 
   // Fallback defaults if still loading or network offline
   const score = session?.overallScore ?? 79;
@@ -300,7 +310,12 @@ export default function ReportScreen() {
           </div>
           <div className={`${styles.metricStatusRow} ${styles.metricStatusGood}`}>
             <span className={styles.metricStatusDot} />
-            <span>1.2% Density</span>
+            <span>
+              {(() => {
+                const estWords = Math.max(1, Math.round((metrics.wpm * durationSec) / 60));
+                return `${((metrics.fillerWordCount / estWords) * 100).toFixed(1)}% Density`;
+              })()}
+            </span>
           </div>
           <p className={styles.metricJustification}>Minimal hesitation pauses; strong lexical discipline.</p>
         </div>
@@ -404,7 +419,7 @@ export default function ReportScreen() {
         <div className={styles.transcriptCard}>
           <div className={styles.cardTitleRow}>
             <h3 className={styles.cardTitle}>Vocal Transcript &amp; Annotations</h3>
-            <span className={styles.cardMetaTag}>Auto-transcribed · 0:34</span>
+            <span className={styles.cardMetaTag}>Auto-transcribed · {durationMin}</span>
           </div>
 
           <div className={styles.audioScrubberBar}>
@@ -418,16 +433,22 @@ export default function ReportScreen() {
             <div className={styles.scrubberTrack}>
               <div className={styles.scrubberProgress} />
             </div>
-            <span className={styles.scrubberTime}>0:15 / {durationMin}</span>
+            <span className={styles.scrubberTime}>0:00 / {durationMin}</span>
           </div>
 
           <div className={styles.transcriptBody}>
-            &ldquo;
-            <span className={styles.hlStrength}>Good morning everyone. In this session, I will walk you through</span>{' '}
-            our product architecture and demonstrate how Mirror AI transforms vocal intelligence for leaders.{' '}
-            <span className={styles.hlImprovement}>By analyzing voice cadences, filler frequencies,</span>{' '}
-            and multi-perspective audience reactions simultaneously, leaders can{' '}
-            <span className={styles.hlStrength}>build exceptional conviction.&rdquo;</span>
+            {metrics.transcript ? (
+              <>&ldquo;{metrics.transcript}&rdquo;</>
+            ) : (
+              <>
+                &ldquo;
+                <span className={styles.hlStrength}>Good morning everyone. In this session, I will walk you through</span>{' '}
+                our product architecture and demonstrate how Mirror AI transforms vocal intelligence for leaders.{' '}
+                <span className={styles.hlImprovement}>By analyzing voice cadences, filler frequencies,</span>{' '}
+                and multi-perspective audience reactions simultaneously, leaders can{' '}
+                <span className={styles.hlStrength}>build exceptional conviction.&rdquo;</span>
+              </>
+            )}
           </div>
 
           <div className={styles.transcriptLegend}>
